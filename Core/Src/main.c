@@ -21,6 +21,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "lcd.h"
+#include "lcd_backlight.h"
 #include "math.h"
 #include "stdio.h"
 #include "string.h"
@@ -163,6 +165,11 @@ int main(void)
   MX_FMC_Init();
   MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
+  /* screen: backlight, screen chip, then drawing library */
+  LCD_BKLT_init();
+  LCD_Init();
+  LCD_uGUI_init();
+  UG_PutString(10, 10, "Bode analyzer");
 
 
   // ONCE: sine table, DAC start, both calibrations,
