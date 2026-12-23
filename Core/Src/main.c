@@ -68,7 +68,7 @@ uint16_t in[100];
 uint16_t out[100];
 volatile uint8_t dma_done = 0;
 uint32_t f;
-uint32_t freqs[] = {50, 100, 160,160,160,160,160,160,160,160,160,160, 300, 500, 1000};
+uint32_t freqs[] = {50, 100, 160, 300, 500, 1000};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -171,6 +171,30 @@ int main(void)
   LCD_uGUI_init();
   UG_PutString(10, 10, "Bode analyzer");
 
+  /* axes: left = values, bottom = frequency */
+  UG_DrawLine(40, 40, 40, 190, C_GRAY);
+  UG_DrawLine(40, 190, 310, 190, C_GRAY);
+
+  /* red numbers: gain scale, green numbers: phase scale */
+  UG_SetForecolor(C_RED);
+  UG_PutString(170, 10, "gain");
+  UG_PutString(6, 34, "1");
+  UG_PutString(4, 184, "0");
+  UG_SetForecolor(C_GREEN);
+  UG_PutString(230, 10, "phase");
+  UG_PutString(24, 34, "0");
+  UG_PutString(14, 184, "-90");
+  UG_SetForecolor(C_WHITE);
+
+  /* frequency under each column, same x formula as the dots */
+  for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
+  {
+    char label[8];
+    snprintf(label, sizeof(label), "%lu", freqs[i]);
+    UG_PutString(50 + i * 50 - 4 * (int)strlen(label), 198, label);
+  }
+  UG_PutString(290, 216, "Hz");
+
 
   // ONCE: sine table, DAC start, both calibrations,
   //       freqs[] array, uint32_t f;
@@ -234,6 +258,11 @@ int main(void)
 	    snprintf(msg,sizeof(msg), "frequency is %lu = gain is %.3f and phase is %.3f\r\n", f, gain, phase_degrees);
 	            HAL_UART_Transmit(&huart3, (uint8_t *)msg, strlen(msg), 100);
 
+	            int y_phase = 40 + (int)(-phase_degrees * 1.67f);
+	            int x = 50 + i * 50;
+	            int y = 190 - (int)(gain * 150);
+	            UG_FillCircle(x, y, 3, C_RED);
+	            UG_FillCircle(x, y_phase, 3, C_GREEN);
 
       HAL_ADCEx_MultiModeStop_DMA(&hadc1);   // stops both ADCs
       HAL_TIM_Base_Stop(&htim2);
