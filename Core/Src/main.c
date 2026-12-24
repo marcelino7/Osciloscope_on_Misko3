@@ -169,31 +169,7 @@ int main(void)
   LCD_BKLT_init();
   LCD_Init();
   LCD_uGUI_init();
-  UG_PutString(10, 10, "Bode analyzer");
 
-  /* axes: left = values, bottom = frequency */
-  UG_DrawLine(40, 40, 40, 190, C_GRAY);
-  UG_DrawLine(40, 190, 310, 190, C_GRAY);
-
-  /* red numbers: gain scale, green numbers: phase scale */
-  UG_SetForecolor(C_RED);
-  UG_PutString(170, 10, "gain");
-  UG_PutString(6, 34, "1");
-  UG_PutString(4, 184, "0");
-  UG_SetForecolor(C_GREEN);
-  UG_PutString(230, 10, "phase");
-  UG_PutString(24, 34, "0");
-  UG_PutString(14, 184, "-90");
-  UG_SetForecolor(C_WHITE);
-
-  /* frequency under each column, same x formula as the dots */
-  for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
-  {
-    char label[8];
-    snprintf(label, sizeof(label), "%lu", freqs[i]);
-    UG_PutString(50 + i * 50 - 4 * (int)strlen(label), 198, label);
-  }
-  UG_PutString(290, 216, "Hz");
 
 
   // ONCE: sine table, DAC start, both calibrations,
@@ -208,6 +184,13 @@ int main(void)
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
   HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED);
 
+  while(1)
+  	  {
+	  while(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_15) == GPIO_PIN_SET)
+				   {
+
+				   }
+	  LCD_ClearScreen();
   for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
   {
 	  f = freqs[i];
@@ -233,6 +216,10 @@ int main(void)
 	  while(dma_done == 0)
 	    {
 	    }
+
+
+
+
 
 	  for(int i = 0; i < 100;i++)
 	    {
@@ -264,9 +251,39 @@ int main(void)
 	            UG_FillCircle(x, y, 3, C_RED);
 	            UG_FillCircle(x, y_phase, 3, C_GREEN);
 
+
+
+
+
       HAL_ADCEx_MultiModeStop_DMA(&hadc1);   // stops both ADCs
       HAL_TIM_Base_Stop(&htim2);
       HAL_TIM_Base_Stop(&htim6);
+  }
+  /* axes: left = values, bottom = frequency */
+	             UG_DrawLine(40, 40, 40, 190, C_GRAY);
+	             UG_DrawLine(40, 190, 310, 190, C_GRAY);
+
+	             /* red numbers: gain scale, green numbers: phase scale */
+	             UG_SetForecolor(C_RED);
+	             UG_PutString(170, 10, "gain");
+	             UG_PutString(6, 34, "1");
+	             UG_PutString(4, 184, "0");
+	             UG_SetForecolor(C_GREEN);
+	             UG_PutString(230, 10, "phase");
+	             UG_PutString(24, 34, "0");
+	             UG_PutString(14, 184, "-90");
+	             UG_SetForecolor(C_WHITE);
+	             UG_PutString(10, 10, "Bode analyzer");
+
+	             /* frequency under each column, same x formula as the dots */
+	            	               for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
+	            	               {
+	            	                 char label[8];
+	            	                 snprintf(label, sizeof(label), "%lu", freqs[i]);
+	            	                 UG_PutString(50 + i * 50 - 4 * (int)strlen(label), 198, label);
+	            	               }
+	            	               UG_PutString(290, 216, "Hz");
+
   }
 
 
@@ -776,6 +793,7 @@ static void MX_GPIO_Init(void)
 /* USER CODE END MX_GPIO_Init_1 */
 
   /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOF_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOE_CLK_ENABLE();
@@ -785,6 +803,12 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOD, GPIO_PIN_3, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : PC15 */
+  GPIO_InitStruct.Pin = GPIO_PIN_15;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
   /*Configure GPIO pin : PD3 */
   GPIO_InitStruct.Pin = GPIO_PIN_3;
