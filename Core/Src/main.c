@@ -67,6 +67,7 @@ uint32_t dual[100];
 uint16_t in[100];
 uint16_t out[100];
 volatile uint8_t dma_done = 0;
+volatile uint8_t button_flag = 0;
 uint32_t f;
 uint32_t freqs[] = {50, 100, 160, 300, 500, 1000};
 /* USER CODE END PV */
@@ -122,6 +123,11 @@ void measure(const uint16_t *y, int n, float step, float *amp, float *phase_deg)
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
 {
     dma_done = 1;
+}
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+    if (GPIO_Pin == GPIO_PIN_15)
+        button_flag = 1;
 }
 
 /* USER CODE END 0 */
@@ -183,13 +189,22 @@ int main(void)
   HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, sine, 100, DAC_ALIGN_12B_R);
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
   HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED);
-
+  int points_x[sizeof(freqs)/sizeof(freqs[0])];
+  int points_y[sizeof(freqs)/sizeof(freqs[0])];
+  int points_y_phase[sizeof(freqs)/sizeof(freqs[0])];
   while(1)
   	  {
-	  while(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_15) == GPIO_PIN_SET)
+	  while(button_flag == 0)
 				   {
 
 				   }
+	  HAL_Delay(20);
+
+	  if (HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_15) == GPIO_PIN_SET)
+	     {                                 // not really held: it was noise
+	         button_flag = 0;
+	         continue;                     // back to the top of while(1)
+	     }
 	  LCD_ClearScreen();
   for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
   {
@@ -252,12 +267,21 @@ int main(void)
 	            UG_FillCircle(x, y_phase, 3, C_GREEN);
 
 
-
+	            points_x[i] = x;
+	            points_y[i] = y;
+	            points_y_phase[i] = y_phase;
+	            	            	  if (i > 0)
+	            	            	  {
+	            	            		  UG_DrawLine(points_x[i], points_y[i], points_x[i-1], points_y[i-1], C_RED);
+	            	            		  UG_DrawLine(points_x[i], points_y_phase[i], points_x[i-1], points_y_phase[i-1], C_GREEN);
+	            	            	  }
 
 
       HAL_ADCEx_MultiModeStop_DMA(&hadc1);   // stops both ADCs
       HAL_TIM_Base_Stop(&htim2);
       HAL_TIM_Base_Stop(&htim6);
+
+      button_flag = 0;
   }
   /* axes: left = values, bottom = frequency */
 	             UG_DrawLine(40, 40, 40, 190, C_GRAY);
@@ -806,7 +830,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : PC15 */
   GPIO_InitStruct.Pin = GPIO_PIN_15;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
@@ -816,6 +840,10 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 
 /* USER CODE BEGIN MX_GPIO_Init_2 */
 /* USER CODE END MX_GPIO_Init_2 */
