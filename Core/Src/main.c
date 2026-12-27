@@ -26,6 +26,7 @@
 #include "math.h"
 #include "stdio.h"
 #include "string.h"
+#include "ui.h"
 
 /* USER CODE END Includes */
 
@@ -189,127 +190,7 @@ int main(void)
   HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, sine, 100, DAC_ALIGN_12B_R);
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
   HAL_ADCEx_Calibration_Start(&hadc2, ADC_SINGLE_ENDED);
-  int points_x[sizeof(freqs)/sizeof(freqs[0])];
-  int points_y[sizeof(freqs)/sizeof(freqs[0])];
-  int points_y_phase[sizeof(freqs)/sizeof(freqs[0])];
-  while(1)
-  	  {
-	  while(button_flag == 0)
-				   {
-
-				   }
-	  HAL_Delay(20);
-
-	  if (HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_15) == GPIO_PIN_SET)
-	     {                                 // not really held: it was noise
-	         button_flag = 0;
-	         continue;                     // back to the top of while(1)
-	     }
-	  LCD_ClearScreen();
-  for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
-  {
-	  f = freqs[i];
-      // f = freqs[i];
-      // arr6, arr2, load timers, start timers, 10 ms wait
-      // start hadc2, reset flag, start multimode DMA, wait
-      // split, measure, gain and phase, print
-	  uint32_t arr6 = 144000000 / ( 100 * f ) - 1;
-	    uint32_t arr2 = 144000000 / (20 * f) - 1;
-
-	  __HAL_TIM_SET_AUTORELOAD(&htim6, arr6);    // your 8999
-	  __HAL_TIM_SET_COUNTER(&htim6, 0);
-
-	  __HAL_TIM_SET_AUTORELOAD(&htim2, arr2);    // 44999
-	  __HAL_TIM_SET_COUNTER(&htim2, 0);
-	  HAL_TIM_Base_Start(&htim6);
-	  HAL_Delay(10);
-	  HAL_TIM_Base_Start(&htim2);
-	  HAL_ADC_Start(&hadc2);
-	  dma_done = 0;
-	  HAL_ADCEx_MultiModeStart_DMA(&hadc1, (uint32_t *)dual, 100);
-
-	  while(dma_done == 0)
-	    {
-	    }
-
-
-
-
-
-	  for(int i = 0; i < 100;i++)
-	    {
-	  	  in[i] = dual[i]  >> 16;
-	  	  out[i] = dual[i] & 0xFFFF;
-	    }
-
-	    float amp_in;
-	    float amp1_out;
-	    float phase_in;
-	    float phase1_out;
-
-	    measure(in, 100, 0.05f, &amp_in, &phase_in);
-	    measure(out, 100, 0.05f, &amp1_out, &phase1_out);
-
-	    float gain = amp1_out/amp_in;
-	    float phase_degrees = phase1_out - phase_in;
-	    if (phase_degrees > 180)
-	    	phase_degrees = phase_degrees - 360;
-	    if (phase_degrees < -180)
-	    	phase_degrees = phase_degrees + 360;
-	    char msg[60];
-	    snprintf(msg,sizeof(msg), "frequency is %lu = gain is %.3f and phase is %.3f\r\n", f, gain, phase_degrees);
-	            HAL_UART_Transmit(&huart3, (uint8_t *)msg, strlen(msg), 100);
-
-	            int y_phase = 40 + (int)(-phase_degrees * 1.67f);
-	            int x = 50 + i * 50;
-	            int y = 190 - (int)(gain * 150);
-	            UG_FillCircle(x, y, 3, C_RED);
-	            UG_FillCircle(x, y_phase, 3, C_GREEN);
-
-
-	            points_x[i] = x;
-	            points_y[i] = y;
-	            points_y_phase[i] = y_phase;
-	            	            	  if (i > 0)
-	            	            	  {
-	            	            		  UG_DrawLine(points_x[i], points_y[i], points_x[i-1], points_y[i-1], C_RED);
-	            	            		  UG_DrawLine(points_x[i], points_y_phase[i], points_x[i-1], points_y_phase[i-1], C_GREEN);
-	            	            	  }
-
-
-      HAL_ADCEx_MultiModeStop_DMA(&hadc1);   // stops both ADCs
-      HAL_TIM_Base_Stop(&htim2);
-      HAL_TIM_Base_Stop(&htim6);
-
-      button_flag = 0;
-  }
-  /* axes: left = values, bottom = frequency */
-	             UG_DrawLine(40, 40, 40, 190, C_GRAY);
-	             UG_DrawLine(40, 190, 310, 190, C_GRAY);
-
-	             /* red numbers: gain scale, green numbers: phase scale */
-	             UG_SetForecolor(C_RED);
-	             UG_PutString(170, 10, "gain");
-	             UG_PutString(6, 34, "1");
-	             UG_PutString(4, 184, "0");
-	             UG_SetForecolor(C_GREEN);
-	             UG_PutString(230, 10, "phase");
-	             UG_PutString(24, 34, "0");
-	             UG_PutString(14, 184, "-90");
-	             UG_SetForecolor(C_WHITE);
-	             UG_PutString(10, 10, "Bode analyzer");
-
-	             /* frequency under each column, same x formula as the dots */
-	            	               for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
-	            	               {
-	            	                 char label[8];
-	            	                 snprintf(label, sizeof(label), "%lu", freqs[i]);
-	            	                 UG_PutString(50 + i * 50 - 4 * (int)strlen(label), 198, label);
-	            	               }
-	            	               UG_PutString(290, 216, "Hz");
-
-  }
-
+  ui_run();   /* start menu, never returns */
 
   /* USER CODE END 2 */
 
@@ -850,6 +731,117 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+/* One full Bode plot: clear, draw the axes, then measure and plot each frequency. */
+void bode_run(void)
+{
+  int points_x[sizeof(freqs)/sizeof(freqs[0])];
+  int points_y[sizeof(freqs)/sizeof(freqs[0])];
+  int points_y_phase[sizeof(freqs)/sizeof(freqs[0])];
+
+  LCD_ClearScreen();
+
+  /* axes: left = values, bottom = frequency */
+	             UG_DrawLine(40, 40, 40, 190, C_GRAY);
+	             UG_DrawLine(40, 190, 310, 190, C_GRAY);
+
+	             /* red numbers: gain scale, green numbers: phase scale */
+	             UG_SetForecolor(C_RED);
+	             UG_PutString(170, 10, "gain");
+	             UG_PutString(6, 34, "1");
+	             UG_PutString(4, 184, "0");
+	             UG_SetForecolor(C_GREEN);
+	             UG_PutString(230, 10, "phase");
+	             UG_PutString(24, 34, "0");
+	             UG_PutString(14, 184, "-90");
+	             UG_SetForecolor(C_WHITE);
+	             UG_PutString(10, 10, "Bode analyzer");
+
+	             /* frequency under each column, same x formula as the dots */
+	            	               for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
+	            	               {
+	            	                 char label[8];
+	            	                 snprintf(label, sizeof(label), "%lu", freqs[i]);
+	            	                 UG_PutString(50 + i * 50 - 4 * (int)strlen(label), 198, label);
+	            	               }
+	            	               UG_PutString(290, 216, "Hz");
+
+  for (int i = 0; i < sizeof(freqs)/sizeof(freqs[0]); i++)
+  {
+	  f = freqs[i];
+      // f = freqs[i];
+      // arr6, arr2, load timers, start timers, 10 ms wait
+      // start hadc2, reset flag, start multimode DMA, wait
+      // split, measure, gain and phase, print
+	  uint32_t arr6 = 144000000 / ( 100 * f ) - 1;
+	    uint32_t arr2 = 144000000 / (20 * f) - 1;
+
+	  __HAL_TIM_SET_AUTORELOAD(&htim6, arr6);    // your 8999
+	  __HAL_TIM_SET_COUNTER(&htim6, 0);
+
+	  __HAL_TIM_SET_AUTORELOAD(&htim2, arr2);    // 44999
+	  __HAL_TIM_SET_COUNTER(&htim2, 0);
+	  HAL_TIM_Base_Start(&htim6);
+	  HAL_Delay(10);
+	  HAL_TIM_Base_Start(&htim2);
+	  HAL_ADC_Start(&hadc2);
+	  dma_done = 0;
+	  HAL_ADCEx_MultiModeStart_DMA(&hadc1, (uint32_t *)dual, 100);
+
+	  while(dma_done == 0)
+	    {
+	    }
+
+
+
+
+
+	  for(int i = 0; i < 100;i++)
+	    {
+	  	  in[i] = dual[i]  >> 16;
+	  	  out[i] = dual[i] & 0xFFFF;
+	    }
+
+	    float amp_in;
+	    float amp1_out;
+	    float phase_in;
+	    float phase1_out;
+
+	    measure(in, 100, 0.05f, &amp_in, &phase_in);
+	    measure(out, 100, 0.05f, &amp1_out, &phase1_out);
+
+	    float gain = amp1_out/amp_in;
+	    float phase_degrees = phase1_out - phase_in;
+	    if (phase_degrees > 180)
+	    	phase_degrees = phase_degrees - 360;
+	    if (phase_degrees < -180)
+	    	phase_degrees = phase_degrees + 360;
+	    char msg[60];
+	    snprintf(msg,sizeof(msg), "frequency is %lu = gain is %.3f and phase is %.3f\r\n", f, gain, phase_degrees);
+	            HAL_UART_Transmit(&huart3, (uint8_t *)msg, strlen(msg), 100);
+
+	            int y_phase = 40 + (int)(-phase_degrees * 1.67f);
+	            int x = 50 + i * 50;
+	            int y = 190 - (int)(gain * 150);
+	            UG_FillCircle(x, y, 3, C_RED);
+	            UG_FillCircle(x, y_phase, 3, C_GREEN);
+
+
+	            points_x[i] = x;
+	            points_y[i] = y;
+	            points_y_phase[i] = y_phase;
+	            	            	  if (i > 0)
+	            	            	  {
+	            	            		  UG_DrawLine(points_x[i], points_y[i], points_x[i-1], points_y[i-1], C_RED);
+	            	            		  UG_DrawLine(points_x[i], points_y_phase[i], points_x[i-1], points_y_phase[i-1], C_GREEN);
+	            	            	  }
+
+
+      HAL_ADCEx_MultiModeStop_DMA(&hadc1);   // stops both ADCs
+      HAL_TIM_Base_Stop(&htim2);
+      HAL_TIM_Base_Stop(&htim6);
+
+  }
+}
 
 /* USER CODE END 4 */
 
